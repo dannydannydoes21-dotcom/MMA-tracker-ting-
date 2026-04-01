@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>MMA Strength Tracker</title>
+<style>
+  :root{
+    --bg:#0f1115;
+    --card:#171a21;
+    --muted:#9aa3b2;
+    --text:#eef2f7;
+    --line:#2a3040;
+    --accent:#6ea8fe;
+    --good:#39d98a;
+    --warn:#ffcc66;
+    --bad:#ff6b6b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+  .wrap{
+    max-width:900px;
+    margin:0 auto;
+    padding:16px 12px 96px;
+  }
+  .hero{
+    position:sticky;
+    top:0;
+    z-index:20;
+    background:linear-gradient(180deg, rgba(15,17,21,.98), rgba(15,17,21,.92));
+    backdrop-filter:blur(10px);
+    padding:10px 0 12px;
+  }
+  h1{
+    margin:0 0 8px;
+    font-size:24px;
+    line-height:1.15;
+  }
+  .sub{
+    color:var(--muted);
+    font-size:14px;
+    margin-bottom:10px;
+  }
+  .tabs{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+  }
+  .tab{
+    border:1px solid var(--line);
+    background:var(--card);
+    color:var(--text);
+    padding:12px 8px;
+    border-radius:12px;
+    font-weight:700;
+    font-size:14px;
+  }
+  .tab.active{outline:2px solid var(--accent)}
+  .toolbar{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin:12px 0 10px;
+  }
+  button, .fileLabel{
+    border:none;
+    background:var(--card);
+    color:var(--text);
+    padding:12px 14px;
+    border-radius:12px;
+    font-weight:700;
+    font-size:14px;
+    border:1px solid var(--line);
+  }
+  button.primary{background:var(--accent); color:#09101d; border:none}
+  .sheet{display:none}
+  .sheet.active{display:block}
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:12px;
+    margin:12px 0;
+  }
+  .exerciseHead{
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    align-items:flex-start;
+    margin-bottom:10px;
+  }
+  .exerciseName{
+    font-weight:800;
+    font-size:18px;
+    line-height:1.2;
+  }
+  .tag{
+    font-size:12px;
+    color:var(--muted);
+    margin-top:4px;
+  }
+  .badge{
+    padding:6px 10px;
+    border-radius:999px;
+    font-size:12px;
+    font-weight:800;
+    border:1px solid var(--line);
+    white-space:nowrap;
+  }
+  .good{color:var(--good)}
+  .warn{color:var(--warn)}
+  .bad{color:var(--bad)}
+  .row{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .grid4{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+  }
+  .field label{
+    display:block;
+    font-size:12px;
+    color:var(--muted);
+    margin:0 0 6px;
+  }
+  input, select{
+    width:100%;
+    border:1px solid var(--line);
+    background:#0f131b;
+    color:var(--text);
+    border-radius:12px;
+    padding:12px 10px;
+    font-size:16px;
+  }
+  .notes{
+    margin-top:8px;
+  }
+  .small{
+    font-size:12px;
+    color:var(--muted);
+  }
+  .summary{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+    margin-top:8px;
+  }
+  .pill{
+    background:#10151e;
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:10px;
+    min-height:56px;
+  }
+  .pill strong{
+    display:block;
+    font-size:12px;
+    color:var(--muted);
+    margin-bottom:4px;
+  }
+  .footer{
+    color:var(--muted);
+    font-size:12px;
+    margin-top:16px;
+    line-height:1.45;
+  }
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>MMA Strength Tracker</h1>
+    <div class="sub">Mobile-friendly. Saves on your device automatically. Suggestions are just suggestions — override them whenever needed.</div>
+    <div class="tabs" id="tabs"></div>
+    <div class="toolbar">
+      <button class="primary" id="saveBtn">Save now</button>
+      <button id="exportBtn">Export backup</button>
+      <label class="fileLabel" for="importFile">Import backup</label>
+      <input id="importFile" class="hidden" type="file" accept=".json,application/json" />
+      <button id="resetBtn">Reset all</button>
+    </div>
+  </div>
+
+  <div id="sheets"></div>
+
+  <div class="footer">
+    Main strength lifts use the rule: hit all target reps cleanly → likely increase next session. If MMA fatigue is high, hold or reduce. This tool stores data in your browser and can also export/import a backup JSON file.
+  </div>
+</div>
+
+<script>
+const program = {
+  "Push": [
+    {name:"Med Ball Chest Throws", type:"Explosive", target:"4x5", main:false},
+    {name:"Chest Press", type:"Main Strength", target:"4x5-6", main:true},
+    {name:"Shoulder Press", type:"Main Strength", target:"3x5-6", main:true},
+    {name:"Incline Press", type:"Secondary Strength", target:"3x6-8", main:true},
+    {name:"Pec Deck / Chest Fly", type:"Accessory", target:"3x10-12", main:false},
+    {name:"Tricep Pushdown", type:"Accessory", target:"3x10-12", main:false},
+    {name:"Overhead Tricep Extension", type:"Accessory", target:"2-3x12", main:false}
+  ],
+  "Pull": [
+    {name:"Explosive Pull-ups / Fast Pulldown", type:"Explosive", target:"4x5", main:false},
+    {name:"Lat Pulldown", type:"Main Strength", target:"4x5-6", main:true},
+    {name:"Seated Row", type:"Main Strength", target:"3x5-6", main:true},
+    {name:"High Row", type:"Secondary Strength", target:"3x6-8", main:true},
+    {name:"Rear Delt Machine", type:"Accessory", target:"3x10-12", main:false},
+    {name:"Bicep Curl", type:"Accessory", target:"3x10-12", main:false},
+    {name:"Hammer Curl", type:"Accessory", target:"2-3x10", main:false},
+    {name:"Farmer Carries", type:"Grip", target:"3 rounds heavy", main:false}
+  ],
+  "Legs": [
+    {name:"Box Jumps / KB Swings", type:"Explosive", target:"4x5 or 3x10", main:false},
+    {name:"Leg Press", type:"Main Strength", target:"4x5-6", main:true},
+    {name:"Hack Squat", type:"Main Strength", target:"3x5-6", main:true},
+    {name:"Leg Extension", type:"Secondary Strength", target:"3x6-8", main:true},
+    {name:"Hamstring Curl", type:"Accessory", target:"3x10-12", main:false},
+    {name:"Calf Raises", type:"Accessory", target:"4x12-15", main:false}
+  ],
+  "Upper": [
+    {name:"Battle Ropes", type:"Explosive Conditioning", target:"6 rounds 20/40", main:false},
+    {name:"Incline Press", type:"Strength", target:"3x6-8", main:true},
+    {name:"Row Variation", type:"Strength", target:"3x6-8", main:true},
+    {name:"Optional Press / Row", type:"Strength", target:"2-3x8-10", main:true},
+    {name:"Lateral Raises", type:"Accessory", target:"3x12-15", main:false},
+    {name:"Face Pulls", type:"Accessory", target:"3x12-15", main:false},
+    {name:"External Rotations", type:"Accessory", target:"2x12-15", main:false},
+    {name:"Arm Superset", type:"Accessory", target:"3x10-12", main:false}
+  ]
+};
+
+const storageKey = "mmaStrengthTrackerV1";
+let state = JSON.parse(localStorage.getItem(storageKey) || "{}");
+
+function defaultEntry(day, ex){
+  return {
+    weight:"",
+    sets:["","","",""],
+    notes:"",
+    actualNext:"",
+    prevWeight:"",
+    prevBestReps:""
+  };
+}
+
+function parseNums(arr){
+  return arr.map(v => Number(v) || 0).filter(v => v>0);
+}
+
+function parseTarget(target){
+  const m = target.match(/(\d+)\s*x\s*(\d+)(?:-(\d+))?/i);
+  if(!m) return {sets:4, low:0, high:0};
+  return {sets:Number(m[1]), low:Number(m[2]), high:Number(m[3] || m[2])};
+}
+
+function e1rm(weight, reps){
+  const w = Number(weight);
+  const r = Number(reps);
+  if(!w || !r) return "";
+  return Math.round((w * (1 + r/30)) * 10) / 10;
+}
+
+function stepSize(weight){
+  const w = Number(weight) || 0;
+  if (w <= 20) return 2.5;
+  if (w <= 80) return 2.5;
+  return 5;
+}
+
+function suggestion(entry, ex){
+  const weight = Number(entry.weight) || 0;
+  const sets = parseNums(entry.sets);
+  const t = parseTarget(ex.target);
+  const used = sets.slice(0, Math.max(1, t.sets));
+  const repsDone = used.length ? used : sets;
+  const allFilled = repsDone.length >= Math.min(t.sets, 4);
+  const minRep = repsDone.length ? Math.min(...repsDone) : 0;
+  const maxRep = repsDone.length ? Math.max(...repsDone) : 0;
+  const bestRep = maxRep || "";
+
+  if (!weight && !bestRep) return {text:"", cls:"", next:"", e1:""};
+  const estimated = e1rm(weight, bestRep);
+
+  if (!ex.main) {
+    return {text:"Accessory / explosive — use feel", cls:"warn", next:"", e1:estimated};
+  }
+
+  let text = "Hold";
+  let cls = "warn";
+  let next = weight || "";
+
+  if (allFilled && minRep >= t.high && weight) {
+    const step = stepSize(weight);
+    next = Math.round((weight + step) * 10) / 10;
+    text = "Increase";
+    cls = "good";
+  } else if (allFilled && minRep >= t.low && weight) {
+    text = "Hold or small increase";
+    cls = "warn";
+    next = weight;
+  } else if (weight && repsDone.length && minRep < Math.max(1, t.low - 1)) {
+    text = "Reduce or hold";
+    cls = "bad";
+    next = weight;
+  }
+
+  if ((Number(entry.prevWeight) || 0) === weight && (Number(entry.prevBestReps) || 0) >= bestRep && weight) {
+    text += " • plateau flag";
+  }
+
+  return {text, cls, next, e1:estimated};
+}
+
+function ensureState(){
+  Object.keys(program).forEach(day => {
+    if (!state[day]) state[day] = {};
+    program[day].forEach(ex => {
+      if (!state[day][ex.name]) state[day][ex.name] = defaultEntry(day, ex.name);
+    });
+  });
+}
+
+function saveState(){
+  localStorage.setItem(storageKey, JSON.stringify(state));
+}
+
+function render(){
+  ensureState();
+  const tabs = document.getElementById("tabs");
+  const sheets = document.getElementById("sheets");
+  tabs.innerHTML = "";
+  sheets.innerHTML = "";
+
+  const days = Object.keys(program);
+  days.forEach((day, idx) => {
+    const b = document.createElement("button");
+    b.className = "tab" + (idx===0 ? " active" : "");
+    b.textContent = day;
+    b.onclick = () => switchDay(day);
+    b.dataset.day = day;
+    tabs.appendChild(b);
+
+    const sheet = document.createElement("div");
+    sheet.className = "sheet" + (idx===0 ? " active" : "");
+    sheet.id = "sheet-" + day;
+
+    program[day].forEach(ex => {
+      const entry = state[day][ex.name];
+      const sugg = suggestion(entry, ex);
+
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div class="exerciseHead">
+          <div>
+            <div class="exerciseName">${ex.name}</div>
+            <div class="tag">${ex.type} • target ${ex.target}</div>
+          </div>
+          <div class="badge ${sugg.cls || ""}">${sugg.text || ex.type}</div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Weight (kg)</label>
+            <input inputmode="decimal" data-day="${day}" data-ex="${ex.name}" data-key="weight" value="${entry.weight}">
+          </div>
+          <div class="field">
+            <label>Actual next weight</label>
+            <input inputmode="decimal" placeholder="${sugg.next || ""}" data-day="${day}" data-ex="${ex.name}" data-key="actualNext" value="${entry.actualNext}">
+          </div>
+        </div>
+        <div class="grid4">
+          <div class="field">
+            <label>Set 1</label>
+            <input inputmode="numeric" data-day="${day}" data-ex="${ex.name}" data-set="0" value="${entry.sets[0] || ""}">
+          </div>
+          <div class="field">
+            <label>Set 2</label>
+            <input inputmode="numeric" data-day="${day}" data-ex="${ex.name}" data-set="1" value="${entry.sets[1] || ""}">
+          </div>
+          <div class="field">
+            <label>Set 3</label>
+            <input inputmode="numeric" data-day="${day}" data-ex="${ex.name}" data-set="2" value="${entry.sets[2] || ""}">
+          </div>
+          <div class="field">
+            <label>Set 4</label>
+            <input inputmode="numeric" data-day="${day}" data-ex="${ex.name}" data-set="3" value="${entry.sets[3] || ""}">
+          </div>
+        </div>
+        <div class="summary">
+          <div class="pill"><strong>Estimated max</strong><span>${sugg.e1 || "—"}</span></div>
+          <div class="pill"><strong>Suggested next weight</strong><span>${sugg.next || "—"}</span></div>
+        </div>
+        <div class="field notes">
+          <label>Notes</label>
+          <input data-day="${day}" data-ex="${ex.name}" data-key="notes" value="${entry.notes}">
+        </div>
+        <div class="small" style="margin-top:8px;">Previous session reference: weight ${entry.prevWeight || "—"}, best reps ${entry.prevBestReps || "—"}</div>
+      `;
+      sheet.appendChild(card);
+    });
+
+    sheets.appendChild(sheet);
+  });
+
+  document.querySelectorAll("input").forEach(inp => {
+    inp.addEventListener("input", handleInput);
+    inp.addEventListener("change", handleInput);
+  });
+}
+
+function handleInput(e){
+  const el = e.target;
+  const day = el.dataset.day;
+  const ex = el.dataset.ex;
+  if (!day || !ex) return;
+  ensureState();
+  const entry = state[day][ex];
+
+  if (el.dataset.key) {
+    entry[el.dataset.key] = el.value.trim();
+  } else if (el.dataset.set !== undefined) {
+    entry.sets[Number(el.dataset.set)] = el.value.trim();
+  }
+
+  saveState();
+  const active = document.querySelector(".tab.active")?.dataset.day || Object.keys(program)[0];
+  render();
+  switchDay(active);
+}
+
+function switchDay(day){
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.day === day));
+  document.querySelectorAll(".sheet").forEach(s => s.classList.toggle("active", s.id === "sheet-" + day));
+}
+
+function finalizeCurrentAsPrevious(){
+  ensureState();
+  Object.keys(program).forEach(day => {
+    program[day].forEach(ex => {
+      const entry = state[day][ex.name];
+      const reps = parseNums(entry.sets);
+      entry.prevWeight = entry.weight || entry.prevWeight || "";
+      entry.prevBestReps = reps.length ? Math.max(...reps) : entry.prevBestReps || "";
+    });
+  });
+  saveState();
+}
+
+document.getElementById("saveBtn").onclick = () => {
+  finalizeCurrentAsPrevious();
+  alert("Saved on this device.");
+};
+
+document.getElementById("exportBtn").onclick = () => {
+  saveState();
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mma-strength-backup.json";
+  a.click();
+};
+
+document.getElementById("importFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const text = await file.text();
+  try {
+    state = JSON.parse(text);
+    saveState();
+    render();
+    alert("Backup imported.");
+  } catch {
+    alert("That file could not be imported.");
+  }
+};
+
+document.getElementById("resetBtn").onclick = () => {
+  if (!confirm("Reset everything? This clears all saved entries on this device.")) return;
+  state = {};
+  saveState();
+  render();
+};
+
+ensureState();
+render();
+</script>
+</body>
+</html>
